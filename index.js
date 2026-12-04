@@ -7,7 +7,7 @@
 
 const makeWASocket = require('@whiskeysockets/baileys').default;
 const {
-  useMultiFileAuthState, DisconnectReason, downloadMediaMessage, jidNormalizedUser,
+  useMultiFileAuthState, DisconnectReason, downloadMediaMessage, jidNormalizedUser, Browsers, fetchLatestBaileysVersion,
 } = require('@whiskeysockets/baileys');
 const P = require('pino');
 const qrcode = require('qrcode-terminal');
@@ -107,9 +107,21 @@ async function handle(sock, m) {
 }
 
 /* ---------------- Koneksi ---------------- */
+let reconnects = 0;
+
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState('auth');
-  const sock = makeWASocket({ auth: state, logger, printQRInTerminal: false, markOnlineOnConnect: false });
+  let version;
+  try { ({ version } = await fetchLatestBaileysVersion()); console.log('Versi WhatsApp Web:', version?.join('.')); }
+  catch { /* pakai bawaan */ }
+  const sock = makeWASocket({
+    auth: state,
+    version,
+    logger,
+    printQRInTerminal: false,
+    browser: Browsers.ubuntu('Chrome'),
+    markOnlineOnConnect: false,
+  });
 
   sock.ev.on('creds.update', saveCreds);
 
@@ -119,15 +131,23 @@ async function start() {
       console.log('\nScan QR ini dari WhatsApp Business (iOS) → Setelan → Perangkat Tertaut → Tautkan perangkat:\n');
       qrcode.generate(qr, { small: true });
     }
-    if (connection === 'open') console.log('\n✓ Tersambung. Pesan baru akan diteruskan ke Telegram.\n');
+    if (connection === 'open') { reconnects = 0; console.log('\n✓ Tersambung. Pesan baru akan diteruskan ke Telegram.\n'); }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
+      const nameOf = Object.keys(DisconnectReason).find((k) => DisconnectReason[k] === code);
+      console.log(`\nKoneksi tertutup. Kode: ${code ?? '-'} (${nameOf || 'tidak dikenal'})`);
+      if (lastDisconnect?.error?.message) console.log('Pesan:', lastDisconnect.error.message);
+
       if (code === DisconnectReason.loggedOut) {
-        console.log('\nKeluar dari WhatsApp. Hapus folder "auth" lalu jalankan lagi untuk scan ulang.');
-      } else {
-        console.log('Koneksi putus, menyambung ulang…');
-        setTimeout(start, 3000);
+        console.log('Keluar dari WhatsApp. Hapus folder "auth" lalu jalankan lagi untuk scan ulang.');
+        return;
       }
+      if (++reconnects > 5) {
+        console.log('Gagal menyambung berkali-kali. Coba: rm -rf auth, lalu jalankan lagi. Pastikan jam HP otomatis & internet jalan.');
+        return;
+      }
+      console.log(`Menyambung ulang (${reconnects}/5)…`);
+      setTimeout(start, 3000);
     }
   });
 
