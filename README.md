@@ -17,7 +17,7 @@ Program kecil yang jalan di **HP Android** (lewat Termux) untuk meneruskan pesan
 2. Buka Termux, jalankan:
    ```sh
    pkg update && pkg install nodejs git -y
-   git clone <URL-REPO-INI> wa-bridge
+   git clone https://github.com/Binggi/WA-Tapping.git wa-bridge
    cd wa-bridge
    npm install
    cp config.example.js config.js
@@ -48,3 +48,9 @@ Program kecil yang jalan di **HP Android** (lewat Termux) untuk meneruskan pesan
 - WhatsApp minta perangkat utama (iOS) online minimal sekali per ±2 minggu, atau perangkat tertaut keluar.
 - Kalau keluar sendiri (logout): hapus folder `auth`, jalankan `node index.js` lagi, scan QR ulang.
 - Hanya teks & gambar yang diteruskan penuh; video/dokumen/suara/stiker dikirim sebagai penanda singkat.
+
+## Cara "tap sekali"
+
+Setelah `git clone` + `npm install`, jalankan sekali: `bash setup.sh`.
+Ini memasang ikon **WA-Bridge** (lewat app **Termux:Widget**) dan auto-start (**Termux:Boot**).
+Scan QR dulu sekali dengan `node index.js`; setelahnya cukup tap ikon di home screen.
